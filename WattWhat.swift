@@ -585,17 +585,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func closeAllApps() {
         let alert = NSAlert()
         alert.messageText = "Tüm uygulamalar kapatılsın mı?"
-        alert.informativeText = "Kaydedilmemiş çalışmalar kaybolabilir. Tek bir uygulamayı kapatmak için Enerji Geçmişi ekranını kullanmanız önerilir."
+        alert.informativeText = "5 saniye içinde kapanmayan uygulamalar zorla kapatılır; kaydedilmemiş çalışmalar kaybolur. Tek bir uygulamayı kapatmak için Enerji Geçmişi ekranını kullanmanız önerilir."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Vazgeç")
         alert.addButton(withTitle: "Tümünü Kapat")
         guard alert.runModal() == .alertSecondButtonReturn else { return }
         let apps = NSWorkspace.shared.runningApplications
         let currentApp = NSRunningApplication.current
-        for app in apps {
-            if app.activationPolicy == .regular && app != currentApp && app.bundleIdentifier != "com.apple.Finder" {
-                app.terminate()
-            }
+        let targets = apps.filter { $0.activationPolicy == .regular && $0 != currentApp && $0.bundleIdentifier != "com.apple.Finder" }
+        targets.forEach { $0.terminate() }
+        // Kaydetme penceresiyle veya yanıt vermeyerek direnen uygulamalar 5 sn sonra zorla kapatılır.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            targets.filter { !$0.isTerminated }.forEach { $0.forceTerminate() }
         }
     }
     
