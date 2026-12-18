@@ -51,6 +51,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var magSafeLEDSubmenuItems: [NSMenuItem] = []
     var topUpMenuItem: NSMenuItem!
     var energyDashboardWindowController: EnergyDashboardWindowController?
+    var desktopWidgetController: WattWhatDesktopWidgetController?
+    var widgetToggleItem: NSMenuItem!
+    var widgetSizeItems: [NSMenuItem] = []
+    var widgetLayerItems: [NSMenuItem] = []
     var latestDisplayedUsages: [ApplicationPowerUsage] = []
     var latestAllUsages: [ApplicationPowerUsage] = []
     var latestAttributedWatts = 0.0
@@ -246,6 +250,44 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let appearanceMenuItem = NSMenuItem(title: "Görünüm Seçenekleri", action: nil, keyEquivalent: "")
         appearanceMenuItem.submenu = appearanceMenu
         menu.addItem(appearanceMenuItem)
+
+        let widgetMenu = NSMenu(title: "Masaüstü Widget'ı")
+        widgetToggleItem = NSMenuItem(title: "Masaüstü Widget'ını Göster", action: #selector(toggleDesktopWidget), keyEquivalent: "w")
+        widgetToggleItem.target = self
+        widgetMenu.addItem(widgetToggleItem)
+        widgetMenu.addItem(NSMenuItem.separator())
+
+        let wSizeHeader = NSMenuItem(title: "WIDGET BOYUTU", action: nil, keyEquivalent: "")
+        wSizeHeader.isEnabled = false
+        widgetMenu.addItem(wSizeHeader)
+        for s in WattWidgetSize.allCases {
+            let item = NSMenuItem(title: s.title, action: #selector(changeDesktopWidgetSize(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = s
+            widgetMenu.addItem(item)
+            widgetSizeItems.append(item)
+        }
+        widgetMenu.addItem(NSMenuItem.separator())
+
+        let wLayerHeader = NSMenuItem(title: "KONUM SEVİYESİ", action: nil, keyEquivalent: "")
+        wLayerHeader.isEnabled = false
+        widgetMenu.addItem(wLayerHeader)
+        for m in WattWidgetLayerMode.allCases {
+            let item = NSMenuItem(title: m.title, action: #selector(changeDesktopWidgetLayer(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = m
+            widgetMenu.addItem(item)
+            widgetLayerItems.append(item)
+        }
+        widgetMenu.addItem(NSMenuItem.separator())
+
+        let resetWidgetPosItem = NSMenuItem(title: "↺ Konumu Sıfırla", action: #selector(resetDesktopWidgetPosition), keyEquivalent: "")
+        resetWidgetPosItem.target = self
+        widgetMenu.addItem(resetWidgetPosItem)
+
+        let widgetMenuItem = NSMenuItem(title: "🖥️ Masaüstü Widget'ı", action: nil, keyEquivalent: "")
+        widgetMenuItem.submenu = widgetMenu
+        menu.addItem(widgetMenuItem)
         
         let openBatterySettingsItem = NSMenuItem(title: "Pil Ayarlarını Aç", action: #selector(openBatterySettings), keyEquivalent: "")
         menu.addItem(openBatterySettingsItem)
@@ -268,6 +310,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateEnergyMenuState()
         updatePowerControlMenuState()
         updateLoginItemState()
+        setupDesktopWidget()
         updateBatteryStatus()
         refreshPowerControlStateBackground(forceProbe: true)
         
@@ -585,17 +628,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func closeAllApps() {
         let alert = NSAlert()
         alert.messageText = "Tüm uygulamalar kapatılsın mı?"
-        alert.informativeText = "Kaydedilmemiş çalışmalar kaybolabilir. Tek bir uygulamayı kapatmak için Enerji Geçmişi ekranını kullanmanız önerilir."
+        alert.informativeText = "5 saniye içinde kapanmayan uygulamalar zorla kapatılır; kaydedilmemiş çalışmalar kaybolur. Tek bir uygulamayı kapatmak için Enerji Geçmişi ekranını kullanmanız önerilir."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Vazgeç")
         alert.addButton(withTitle: "Tümünü Kapat")
         guard alert.runModal() == .alertSecondButtonReturn else { return }
         let apps = NSWorkspace.shared.runningApplications
         let currentApp = NSRunningApplication.current
-        for app in apps {
-            if app.activationPolicy == .regular && app != currentApp && app.bundleIdentifier != "com.apple.Finder" {
-                app.terminate()
-            }
+        let targets = apps.filter { $0.activationPolicy == .regular && $0 != currentApp && $0.bundleIdentifier != "com.apple.Finder" }
+        targets.forEach { $0.terminate() }
+        // Kaydetme penceresiyle veya yanıt vermeyerek direnen uygulamalar 5 sn sonra zorla kapatılır.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            targets.filter { !$0.isTerminated }.forEach { $0.forceTerminate() }
         }
     }
     
@@ -925,6 +969,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         refreshStatusBarTitle()
+        updateDesktopWidget(appendSample: true)
         updateTopAppsBackground()
         refreshPowerControlStateBackground(forceProbe: false, prefetchedTelemetry: telemetry)
 

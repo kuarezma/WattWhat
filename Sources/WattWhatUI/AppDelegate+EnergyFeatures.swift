@@ -41,6 +41,7 @@ extension AppDelegate {
     if energyDashboardWindowController?.window?.isVisible == true {
       updateDashboard(snapshot)
     }
+    updateDesktopWidget(appendSample: false)
     evaluateSmartAlerts(instantSnapshot, at: now)
   }
 
