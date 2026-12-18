@@ -23,15 +23,15 @@ run("mkdir -p WattWhat.app/Contents/MacOS WattWhat.app/Contents/Resources")
 
 // 2. Compile the main WattWhat menu bar app
 print("🛠 Compiling WattWhat app...")
-run("swiftc -O WattWhat.swift Sources/WattWhatCore/*.swift Sources/WattWhatUI/*.swift -o WattWhat.app/Contents/MacOS/WattWhat")
+run("swiftc -O -target arm64-apple-macos13.0 WattWhat.swift Sources/WattWhatCore/*.swift Sources/WattWhatUI/*.swift -o WattWhat.app/Contents/MacOS/WattWhat")
 
 // 3. Compile the privileged SMC power helper daemon
 print("🛠 Compiling wattwhat-helper...")
-run("swiftc -O Sources/WattWhatCore/*.swift Sources/WattWhatHelper/main.swift -o WattWhat.app/Contents/MacOS/wattwhat-helper")
+run("swiftc -O -target arm64-apple-macos13.0 Sources/WattWhatCore/*.swift Sources/WattWhatHelper/main.swift -o WattWhat.app/Contents/MacOS/wattwhat-helper")
 
 // 4. Compile the wattctl CLI tool
 print("🛠 Compiling wattctl CLI...")
-run("swiftc -O Sources/WattWhatCore/*.swift Sources/WattWhatCLI/main.swift -o WattWhat.app/Contents/MacOS/wattctl")
+run("swiftc -O -target arm64-apple-macos13.0 Sources/WattWhatCore/*.swift Sources/WattWhatCLI/main.swift -o WattWhat.app/Contents/MacOS/wattctl")
 
 // 5. Copy AppIcon if present
 if FileManager.default.fileExists(atPath: "Assets/AppIcon.icns") {
